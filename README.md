@@ -14,7 +14,7 @@
 这是一个 Agent Skill（兼容 Muse 等支持 Skills 的工具）：
 
 ```bash
-git clone https://github.com/<你的用户名>/script-value-evaluator.git \
+git clone https://github.com/alei66778/script-value-evaluator.git \
   ~/workspace/custom-skills/script_value_evaluator
 ```
 
