@@ -1,0 +1,561 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="上传短剧剧本，本地解析，一键生成带评分体系的评估指令，复制给任意 AI 即可评估受众、变现路径与价值区间。">
+<link rel="icon" href="data:,">
+<title>剧本价值评估台 · 公开版</title>
+<style>
+:root{
+color-scheme: light dark;
+--bg:#eef0f3; --panel:#ffffff; --panel2:#f6f7f9; --ink:#161a21; --muted:#5d6675;
+--line:#d9dde4; --accent:#c9331f; --accent-ink:#ffffff; --amber:#b97a12;
+--good:#177245; --warn-bg:#fdf3e3; --warn-line:#e8cf9e; --chip:#eceff4;
+--drop:#fbfbfc; --shadow:0 10px 30px rgba(20,26,38,.08);
+--radius:14px;
+}
+@media (prefers-color-scheme: dark){
+:root{
+--bg:#0e1117; --panel:#171c25; --panel2:#1d232f; --ink:#eef1f6; --muted:#9aa5b5;
+--line:#2a323f; --accent:#e0492f; --amber:#e0a63e; --good:#4cc38a;
+--warn-bg:#2a2113; --warn-line:#5c4a22; --chip:#232b38; --drop:#141a23;
+--shadow:0 10px 30px rgba(0,0,0,.35);
+}
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{
+margin:0;background:var(--bg);color:var(--ink);
+font-family:"PingFang SC","Microsoft YaHei","Noto Sans SC",system-ui,-apple-system,sans-serif;
+line-height:1.6;
+padding-bottom:max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px));
+}
+.wrap{max-width:1180px;margin:0 auto;padding:20px 16px 56px}
+header.hero{padding:14px 2px 18px;border-bottom:3px solid var(--ink);margin-bottom:20px}
+.hero h1{margin:0;font-size:clamp(26px,5vw,40px);letter-spacing:.02em;line-height:1.2}
+.hero h1 .stamp{
+display:inline-block;vertical-align:middle;margin-left:10px;padding:2px 10px;
+border:2px solid var(--accent);color:var(--accent);border-radius:6px;
+font-size:14px;font-weight:700;transform:rotate(-3deg);letter-spacing:.15em;
+}
+.hero p{margin:10px 0 0;color:var(--muted);max-width:760px;font-size:15px}
+.steps{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.steps span{
+background:var(--chip);border:1px solid var(--line);border-radius:999px;
+padding:5px 12px;font-size:13px;font-weight:600;
+}
+.steps b{color:var(--accent);margin-right:4px}
+.layout{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:18px;align-items:start}
+@media (max-width:900px){.layout{grid-template-columns:1fr}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:18px}
+.card +.card{margin-top:18px}
+.card h2{margin:0 0 4px;font-size:18px;display:flex;align-items:center;gap:10px}
+.card h2.no{
+flex:none;width:26px;height:26px;border-radius:50%;background:var(--ink);color:var(--bg);
+display:grid;place-items:center;font-size:14px;font-weight:800;
+}
+.card.sub{margin:0 0 14px;color:var(--muted);font-size:13.5px}
+.drop{
+border:2px dashed var(--line);border-radius:var(--radius);background:var(--drop);
+padding:26px 16px;text-align:center;cursor:pointer;transition:border-color.15s,background.15s;
+min-height:44px;
+}
+.drop:hover,.drop:focus-visible{border-color:var(--accent);outline:none}
+.drop.over{border-color:var(--accent);background:var(--warn-bg)}
+.drop.big{font-size:17px;font-weight:700}
+.drop.big.plus{color:var(--accent);font-size:22px;vertical-align:-2px;margin-right:6px}
+.drop.fmt{color:var(--muted);font-size:13px;margin-top:6px;word-break:break-all}
+.drop.privacy{color:var(--good);font-size:13px;font-weight:600;margin-top:8px}
+.filelist{list-style:none;margin:12px 0 0;padding:0;display:none}
+.filelist.show{display:block}
+.filelist li{
+display:flex;align-items:center;gap:10px;padding:9px 12px;border:1px solid var(--line);
+border-radius:10px;margin-top:8px;background:var(--panel2);font-size:13.5px;
+}
+.filelist.name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
+.filelist.meta{color:var(--muted);flex:none;font-size:12.5px}
+.filelist.st{flex:none;font-weight:700}
+.filelist.st.ok{color:var(--good)}.filelist.st.err{color:var(--accent)}.filelist.st.wait{color:var(--amber)}
+.filelist button{
+flex:none;min-width:36px;min-height:36px;border:1px solid var(--line);background:var(--panel);
+color:var(--muted);border-radius:8px;cursor:pointer;font-size:15px;
+}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media (max-width:560px){.grid{grid-template-columns:1fr}}
+label.field{display:block;font-size:13.5px;font-weight:700}
+label.field.hint{font-weight:400;color:var(--muted);font-size:12.5px}
+input[type=text],input[type=number],select,textarea{
+width:100%;margin-top:6px;padding:11px 12px;border:1px solid var(--line);border-radius:10px;
+background:var(--panel2);color:var(--ink);font:inherit;font-size:15px;min-height:44px;
+}
+input:focus,select:focus,textarea:focus{outline:2px solid var(--accent);outline-offset:1px;border-color:transparent}
+textarea{resize:vertical;line-height:1.7}
+#script{min-height:300px;font-size:14.5px}
+#output{min-height:260px;font-size:13.5px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+.countbar{display:flex;flex-wrap:wrap;gap:8px 16px;color:var(--muted);font-size:13px;margin-top:8px;align-items:center}
+.countbar b{color:var(--ink)}
+.btnrow{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}
+button.btn{
+min-height:48px;padding:12px 20px;border-radius:11px;border:1px solid var(--line);
+background:var(--panel2);color:var(--ink);font:inherit;font-size:15px;font-weight:700;cursor:pointer;
+}
+button.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);flex:1;min-width:200px}
+button.btn:active{transform:translateY(1px)}
+.msg{display:none;margin-top:12px;padding:11px 14px;border-radius:10px;font-size:14px}
+.msg.show{display:block}
+.msg.err{background:var(--warn-bg);border:1px solid var(--warn-line)}
+.msg.ok{background:var(--panel2);border:1px solid var(--good);color:var(--good);font-weight:700}
+.linkbtn{background:none;border:none;color:var(--accent);font:inherit;font-size:13.5px;font-weight:700;cursor:pointer;padding:8px 4px;min-height:36px}
+.sticky{position:sticky;top:16px}
+@media (max-width:900px){.sticky{position:static}}
+table.score{width:100%;border-collapse:collapse;font-size:13.5px;margin-top:8px}
+table.score th,table.score td{padding:8px 6px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+table.score th{color:var(--muted);font-size:12.5px}
+table.score td.w{font-weight:800;color:var(--accent);white-space:nowrap;text-align:right}
+.bands{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px;font-size:12.5px}
+.bands span{background:var(--chip);border-radius:6px;padding:3px 9px;font-weight:600}
+.veto{margin-top:12px;padding:10px 12px;border:1px solid var(--warn-line);background:var(--warn-bg);border-radius:10px;font-size:13px}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
+.stat{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:12px}
+.stat.num{font-size:24px;font-weight:800;line-height:1.15}
+.stat.lab{color:var(--muted);font-size:12.5px;margin-top:2px}
+.src{color:var(--muted);font-size:12.5px;margin-top:10px}
+footer{margin-top:26px;color:var(--muted);font-size:13px;border-top:1px solid var(--line);padding-top:16px}
+footer p{margin:6px 0}
+code{background:var(--chip);padding:1px 6px;border-radius:5px;font-size:.92em}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header class="hero">
+<h1>剧本价值评估台<span class="stamp">公开版</span></h1>
+<p>把短剧剧本或大纲丢进来，生成一份带完整评分体系的评估指令，复制给任意 AI 对话，就能得到 100 分评分、目标受众、变现路径和价值估算区间。文件只在你自己的浏览器里解析，不上传任何服务器。</p>
+<div class="steps">
+<span><b>1</b>上传剧本文件</span>
+<span><b>2</b>选平台与规格</span>
+<span><b>3</b>生成评估指令</span>
+<span><b>4</b>复制发给 AI</span>
+</div>
+</header>
+
+<div class="layout">
+<main>
+<section class="card">
+<h2><span class="no">1</span>上传剧本文件</h2>
+<p class="sub">支持多选、拖拽。多个文件会按顺序合并进下面的剧本框，剧名自动取第一个文件名。</p>
+<div class="drop" id="drop" role="button" tabindex="0" aria-label="点击选择剧本文件，或把文件拖到这里">
+<div class="big"><span class="plus">＋</span>点击选择文件，或拖到这里</div>
+<div class="fmt">txt · md · docx · pdf · srt · json · csv · html（文字类文件均可）</div>
+<div class="privacy">本地解析，不上传服务器，关掉页面即消失</div>
+</div>
+<input type="file" id="fileInput" multiple hidden
+accept=".txt,.md,.markdown,.docx,.pdf,.srt,.json,.csv,.html,.htm,.text,.log,text/*,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document">
+<ul class="filelist" id="fileList"></ul>
+<div class="msg err" id="uploadMsg" role="alert"></div>
+</section>
+
+<section class="card">
+<h2><span class="no">2</span>剧本与规格</h2>
+<p class="sub">没有文件也可以直接粘贴。剧本框可编辑，评估前请确认内容完整。</p>
+<div class="grid">
+<label class="field">剧名
+<input type="text" id="title" placeholder="上传后自动取文件名，也可手填">
+</label>
+<label class="field">目标平台
+<select id="platform">
+<option value="红果免费短剧（IAA广告分账）">红果免费短剧</option>
+<option value="抖音端原生短剧">抖音端原生</option>
+<option value="付费解锁小程序剧（IAP）">付费解锁小程序</option>
+<option value="红果/抖音 AI漫剧">AI 漫剧</option>
+<option value="海外短剧平台">海外短剧</option>
+<option value="未定，请在评估中推荐最合适的平台">还没定，让 AI 推荐</option>
+</select>
+</label>
+<label class="field">总集数 <span class="hint">（留空则让 AI 从文本判断）</span>
+<input type="number" id="episodes" min="1" max="500" inputmode="numeric" placeholder="如 40">
+</label>
+<label class="field">单集时长（秒）<span class="hint">（留空同上）</span>
+<input type="number" id="seconds" min="10" max="3600" inputmode="numeric" placeholder="如 90">
+</label>
+<label class="field">制作方式
+<select id="production">
+<option value="真人实拍">真人实拍</option>
+<option value="AI生成视频">AI 生成视频</option>
+<option value="AI漫剧（图片+配音）">AI 漫剧（图片+配音）</option>
+<option value="只卖剧本（编剧保底+分成）">只卖剧本</option>
+<option value="未定，请在评估中推荐">还没定，让 AI 推荐</option>
+</select>
+</label>
+<label class="field">内容完整度
+<select id="completeness">
+<option value="完整剧本（全部集数）">完整剧本</option>
+<option value="大纲+前几集">大纲 + 前几集</option>
+<option value="只有大纲/梗概">只有大纲 / 梗概</option>
+<option value="只有一句话创意">只有一句话创意</option>
+</select>
+</label>
+</div>
+<label class="field" style="margin-top:14px">剧本 / 大纲全文
+<textarea id="script" placeholder="上传文件后文字会自动填到这里；也可以直接粘贴剧本、大纲或文案。"></textarea>
+</label>
+<div class="countbar">
+<span>字数 <b id="charCount">0</b></span>
+<span id="epHint"></span>
+<span style="margin-left:auto">
+<button type="button" class="linkbtn" id="sampleBtn">填入示例大纲试试</button>
+<button type="button" class="linkbtn" id="clearBtn">清空</button>
+</span>
+</div>
+<div class="btnrow">
+<button type="button" class="btn primary" id="genBtn">生成评估指令</button>
+</div>
+<div class="msg err" id="genMsg" role="alert"></div>
+</section>
+
+<section class="card" id="outputCard">
+<h2><span class="no">3</span>评估指令</h2>
+<p class="sub">复制后粘贴到任意 AI 对话（ChatGPT、Claude、DeepSeek、Kimi、豆包等均可）发送，即可得到评估报告。</p>
+<textarea id="output" readonly placeholder="点上面的「生成评估指令」，指令会出现在这里。"></textarea>
+<div class="countbar"><span>指令字数 <b id="outCount">0</b></span><span>剧本很长时，部分 AI 可能截断，可只发大纲+前3集</span></div>
+<div class="btnrow">
+<button type="button" class="btn primary" id="copyBtn">复制指令</button>
+<button type="button" class="btn" id="dlBtn">下载.txt</button>
+</div>
+<div class="msg ok" id="copyMsg" role="status"></div>
+</section>
+</main>
+
+<aside>
+<div class="sticky">
+<section class="card">
+<h2>评分体系（100 分）</h2>
+<p class="sub">选题分与剧本分分开评：好选题也可能被写成烂剧本。方法蒸馏自 6 个开源编剧 skills，明细见仓库 <code>research.md</code>。</p>
+<table class="score">
+<tr><th>维度</th><th>看什么</th><th style="text-align:right">权重</th></tr>
+<tr><td>选题与赛道</td><td>赛道热度、政策双轨、同质化</td><td class="w">15</td></tr>
+<tr><td>第一集生死线</td><td>3 秒钩子、权力秩序、集尾钩子</td><td class="w">15</td></tr>
+<tr><td>爽点密度与兑现</td><td>打脸重量、回合节奏、卡点</td><td class="w">15</td></tr>
+<tr><td>人设与台词</td><td>人设锚点落地、台词辨识度</td><td class="w">12</td></tr>
+<tr><td>结构与长线</td><td>矛盾闭环、圈层升维、集数档位</td><td class="w">12</td></tr>
+<tr><td>受众匹配</td><td>与平台画像的契合度</td><td class="w">11</td></tr>
+<tr><td>制作可行性</td><td>场景、群戏、特效、成本量级</td><td class="w">8</td></tr>
+<tr><td>合规与红线</td><td>剧名严控词、价值观导向</td><td class="w">12</td></tr>
+</table>
+<div class="bands">
+<span>≥90 S 大爆款潜力</span><span>80–89 A 优质可投</span><span>70–79 B+ 合格需改</span>
+<span>60–69 B 能看不追</span><span>&lt;60 C 重做或大改</span>
+</div>
+<div class="veto"><b>一票否决：</b>未成年人霸凌美化、违法犯罪美化、明确低俗擦边主线——总分封顶 40，标注不可投。</div>
+</section>
+
+<section class="card">
+<h2>受众基本盘</h2>
+<p class="sub">短剧的基本盘不是年轻人。评估会按这组画像判定你的剧给谁看。</p>
+<div class="stats">
+<div class="stat"><div class="num">60%</div><div class="lab">男性用户占比（短剧 APP）</div></div>
+<div class="stat"><div class="num">53%</div><div class="lab">45 岁以上用户占比</div></div>
+<div class="stat"><div class="num">55%</div><div class="lab">三线及以下城市占比</div></div>
+<div class="stat"><div class="num">92%</div><div class="lab">月消费不超过 50 元</div></div>
+</div>
+<p class="src">来源：QuestMobile《2026 短剧行业洞察报告》（2026-02 数据）、DataEye 研究院 2025 年度报告，均为公开报道口径。赚钱主要靠免费广告分成（IAA），不是付费解锁；AI 漫剧是例外，核心用户为 18–34 岁男性。完整资料库见仓库 <code>research.md</code>。</p>
+</section>
+</div>
+</aside>
+</div>
+
+<footer>
+<p><b>价值估算不是承诺。</b>评估给的是带假设条件的区间（扑街 / 合格 / 爆款三档，爆款率约 0.5% 量级），实际收入以平台结算为准；平台分成、保底与审核规则变动频繁，请以创作者中心当期规则为准。</p>
+<p>本页为开源公开版：单文件静态页，无后端、无登录。评分方法与受众数据见仓库 <code>research.md</code>，技能本体见 <code>SKILL.md</code>。</p>
+</footer>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.8.0/mammoth.browser.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script>
+(function(){
+"use strict";
+var $ = function(id){ return document.getElementById(id);};
+var drop=$("drop"), fileInput=$("fileInput"), fileList=$("fileList"),
+uploadMsg=$("uploadMsg"), titleEl=$("title"), scriptEl=$("script"),
+outputEl=$("output"), genMsg=$("genMsg"), copyMsg=$("copyMsg");
+var autoTitle = "";
+var segments = {};
+var segSeq = 0;
+
+if (window.pdfjsLib) {
+pdfjsLib.GlobalWorkerOptions.workerSrc =
+"https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+}
+
+function showMsg(el, text){ el.textContent = text; el.classList.add("show");}
+function hideMsg(el){ el.classList.remove("show"); el.textContent="";}
+function fmtSize(n){
+if (n < 1024) return n + " B";
+if (n < 1024*1024) return (n/1024).toFixed(1) + " KB";
+return (n/1024/1024).toFixed(1) + " MB";
+}
+function baseName(name){ return name.replace(/\.[^.]+$/, "");}
+function extOf(name){ var m = name.toLowerCase().match(/\.([a-z0-9]+)$/); return m? m[1]: "";}
+
+function updateCounts(){
+var t = scriptEl.value;
+$("charCount").textContent = t.replace(/\s/g,"").length.toLocaleString("zh-CN");
+var eps = t.match(/第\s*[0-9一二三四五六七八九十百]+\s*集/g);
+$("epHint").textContent = eps? ("文本中出现集数标记约 " + eps.length + " 处"): "";
+$("outCount").textContent = outputEl.value.length.toLocaleString("zh-CN");
+}
+scriptEl.addEventListener("input", updateCounts);
+
+function parseHtml(file){
+return file.text().then(function(html){
+var doc = new DOMParser().parseFromString(html, "text/html");
+doc.querySelectorAll("script,style,noscript").forEach(function(n){ n.remove();});
+return (doc.body? doc.body.innerText: "").trim();
+});
+}
+function parseDocx(file){
+if (!window.mammoth) return Promise.reject(new Error("docx 解析库未加载（可能离线），请联网后重试，或把内容粘贴到剧本框"));
+return file.arrayBuffer().then(function(buf){
+return mammoth.extractRawText({ arrayBuffer: buf});
+}).then(function(r){ return r.value.trim();});
+}
+function parsePdf(file){
+if (!window.pdfjsLib) return Promise.reject(new Error("pdf 解析库未加载（可能离线），请联网后重试，或把内容粘贴到剧本框"));
+return file.arrayBuffer().then(function(buf){
+return pdfjsLib.getDocument({ data: buf}).promise;
+}).then(function(pdf){
+var pages = [];
+var chain = Promise.resolve();
+for (var i = 1; i <= pdf.numPages; i++){
+(function(pageNo){
+chain = chain.then(function(){ return pdf.getPage(pageNo);})
+.then(function(page){ return page.getTextContent();})
+.then(function(tc){
+var line = "", out = [];
+tc.items.forEach(function(item){
+line += item.str;
+if (item.hasEOL){ out.push(line); line = "";}
+});
+if (line) out.push(line);
+pages.push(out.join("\n"));
+});
+})(i);
+}
+return chain.then(function(){ return pages.join("\n\n").trim();});
+});
+}
+function parseFile(file){
+var ext = extOf(file.name);
+if (ext === "docx") return parseDocx(file);
+if (ext === "pdf") return parsePdf(file);
+if (ext === "html" || ext === "htm") return parseHtml(file);
+if (["txt","md","markdown","srt","json","csv","text","log"].indexOf(ext) >= 0 || (file.type||"").indexOf("text/") === 0){
+return file.text();
+}
+return Promise.reject(new Error("暂不支持." + (ext||"?") + " 格式，请转成 txt / md / docx / pdf 再传，或直接粘贴文本"));
+}
+
+function addFileRow(file){
+fileList.classList.add("show");
+var li = document.createElement("li");
+var name = document.createElement("span"); name.className="name"; name.textContent=file.name; name.title=file.name;
+var meta = document.createElement("span"); meta.className="meta"; meta.textContent=fmtSize(file.size);
+var st = document.createElement("span"); st.className="st wait"; st.textContent="解析中…";
+var del = document.createElement("button"); del.type="button"; del.textContent="✕";
+del.setAttribute("aria-label","移除 " + file.name);
+li.appendChild(name); li.appendChild(meta); li.appendChild(st); li.appendChild(del);
+fileList.appendChild(li);
+return { li: li, st: st, del: del};
+}
+
+function handleFiles(files){
+hideMsg(uploadMsg);
+var list = Array.prototype.slice.call(files || []);
+if (!list.length) return;
+var firstBase = baseName(list[0].name);
+if (!titleEl.value.trim() || titleEl.value.trim() === autoTitle){
+titleEl.value = firstBase; autoTitle = firstBase;
+}
+list.forEach(function(file){
+var row = addFileRow(file);
+var id = ++segSeq;
+row.del.addEventListener("click", function(){
+if (segments[id]){
+scriptEl.value = scriptEl.value.replace(segments[id], "").replace(/\n{3,}/g, "\n\n").trim();
+delete segments[id];
+updateCounts();
+}
+row.li.remove();
+if (!fileList.children.length) fileList.classList.remove("show");
+});
+parseFile(file).then(function(text){
+text = (text || "").trim();
+if (!text) throw new Error("没提取到文字（可能是扫描版 PDF 或空文件），请换个文件或直接粘贴");
+var seg = (scriptEl.value.trim()? "\n\n": "") +
+"\n" + text;
+segments[id] = seg;
+scriptEl.value += seg;
+row.st.className = "st ok";
+row.st.textContent = "已提取 " + text.replace(/\s/g,"").length.toLocaleString("zh-CN") + " 字";
+updateCounts();
+}).catch(function(err){
+row.st.className = "st err"; row.st.textContent = "失败";
+showMsg(uploadMsg, "「" + file.name + "」：" + (err && err.message? err.message: "解析失败"));
+});
+});
+}
+
+drop.addEventListener("click", function(){ fileInput.click();});
+drop.addEventListener("keydown", function(e){
+if (e.key === "Enter" || e.key === " "){ e.preventDefault(); fileInput.click();}
+});
+fileInput.addEventListener("change", function(){
+handleFiles(fileInput.files);
+fileInput.value = "";
+});
+["dragenter","dragover"].forEach(function(ev){
+drop.addEventListener(ev, function(e){ e.preventDefault(); drop.classList.add("over");});
+});
+["dragleave","drop"].forEach(function(ev){
+drop.addEventListener(ev, function(e){ e.preventDefault(); drop.classList.remove("over");});
+});
+drop.addEventListener("drop", function(e){
+if (e.dataTransfer) handleFiles(e.dataTransfer.files);
+});
+window.addEventListener("dragover", function(e){ e.preventDefault();});
+window.addEventListener("drop", function(e){ e.preventDefault();});
+
+$("sampleBtn").addEventListener("click", function(){
+if (!titleEl.value.trim() || titleEl.value.trim() === autoTitle){
+titleEl.value = "示例：县城小卖部（大纲）"; autoTitle = titleEl.value;
+}
+scriptEl.value =
+"\n" +
+"主角老周，52岁，在县城开小卖部20年。连锁超市开到对门，低价倾销挤垮街坊小店。\n" +
+"第一集：超市开业当天，老周的招牌被要求整改，儿子劝他关店进城打工；老周当众给街坊赊账记在小本子上，结尾发现超市的低价鸡蛋是临期货。\n" +
+"长线：老周靠人情账、街坊口碑和本地土货供应链，一集解决一个街坊难题，逐步把小卖部做成县城便民站；反派是超市店长，背后是连锁的区域经理。\n" +
+"爽点：每集一个打脸回合——临期货曝光、假秤被当场验出、街坊联名保小店。结尾老周拒绝连锁收购，把小本子传给儿子。";
+$("episodes").value = 40; $("seconds").value = 90;
+updateCounts();
+});
+$("clearBtn").addEventListener("click", function(){
+scriptEl.value = ""; segments = {};
+fileList.innerHTML = ""; fileList.classList.remove("show");
+hideMsg(uploadMsg); updateCounts(); scriptEl.focus();
+});
+
+function buildPrompt(){
+var title = titleEl.value.trim() || "（未命名）";
+var platform = $("platform").value;
+var episodes = $("episodes").value.trim();
+var seconds = $("seconds").value.trim();
+var production = $("production").value;
+var completeness = $("completeness").value;
+var script = scriptEl.value.trim();
+return [
+"你是一名短剧剧本价值评估师。请严格按下面的评分体系评估这部短剧，输出一份可执行的评估报告。不要客套，不要只夸不批；所有金额都是带假设的估算区间，不是承诺，禁止出现「保证赚」「必爆」之类表述。",
+"",
+"",
+"- 剧名：" + title,
+"- 目标平台：" + platform,
+"- 总集数：" + (episodes? episodes + " 集": "未提供，请从文本判断并说明依据"),
+"- 单集时长：" + (seconds? seconds + " 秒": "未提供，请从文本判断并说明依据"),
+"- 制作方式：" + production,
+"- 内容完整度：" + completeness + "（信息不足时必须标注评估置信度：高/中/低）",
+"",
+"",
+"1. 选题与赛道 15 分：赛道热度（逆袭/现代/打脸虐渣为第一梯队；乡村、市井烟火、职业写实为政策扶持方向；战神龙王/万亿神豪/重生虐渣/闪婚霸总国内限流、海外保留）、同质化程度、一句话卖点是否清晰。",
+"2. 第一集生死线 15 分：黄金 3 秒钩子、第一集是否建立权力秩序（谁压谁、谁欠谁）、前 5 句是否挑明算盘、半场是否亮出反制牌、集尾钩子强度。",
+"3. 爽点密度与兑现 15 分：每集高潮+结尾钩子、打脸是否够重（证据当场亮）、约 3 集一个回合的节奏、付费卡点位置与是否真换局、赢是否付出可见代价。",
+"4. 人设与台词 12 分：人设标签是否在剧本里落地、配角有无来路和动机、台词辨识度、情绪落在动作/物件而非旁白、女主主体性。",
+"5. 结构与长线 12 分：前三集是否交代清金手指/正反派/设定、单矛盾 20–30 集内闭环、圈层升维（基层→行业→权贵）、集数×单集时长档位是否匹配（标准档 90–120 秒/30–60 集；漫剧档 60–90 秒/60–100 集）。",
+"6. 受众匹配 11 分：与目标平台画像的契合度（见下方受众基本盘）。",
+"7. 制作可行性 8 分：场景数、群戏、特效、AI 生成难度（锁脸、多人物同框）、单集成本量级。",
+"8. 合规与红线 12 分：剧名严控词（霸总、龙王、神豪、重生、逆袭、甜宠、穿越及低俗吸睛词）、炫富羞辱套路（黑卡、钻胯下等）、价值观导向、AI 内容备案说明。",
+"一票否决：未成年人霸凌美化、违法犯罪美化、明确低俗擦边主线——命中则总分封顶 40 分并标注「不可投」。",
+"评级带：≥90 S（大爆款潜力）/ 80–89 A（优质可投）/ 70–79 B+（合格需改）/ 60–69 B（能看不追）/ <60 C（重做选题或大改）。",
+"",
+"",
+"- 短剧 APP 用户：男性约 60%、45 岁以上约 53%、三线及以下城市约 55%（QuestMobile 2026-02）；92% 月消费 ≤50 元，赚钱主要靠免费广告分成（IAA），不是付费解锁。",
+"- AI 漫剧用户更年轻：核心为 18–34 岁男性（约 62%）。",
+"- 题材：逆袭断层第一，现代、打脸虐渣为第一梯队；乡村题材增速快；政策扶持市井烟火、职业写实、银发、文旅美食。",
+"- 完播率是推荐首要权重；全行业爆款率约 0.5% 量级。",
+"",
+"",
+"- 红果 IAA 分账：普通剧万次有效播放到手约 5–10 元，部分 AI 漫剧低至 1–2 元/万播（报道口径，差异大）。IAA 收益 ≈ 有效播放 ÷ 10000 × 万播单价。",
+"- 剧本售卖：过平台评审保底约 4 万–20 万 + 分成（平台口径转述），未过评审≈0，新人按低档估。",
+"- 成本量级：真人剧约 50 万–100 万/部（报道口径）；AI 剧工具费数百至数千元/部（估算）。",
+"- 必须给三档情景：扑街档（有效播放 10 万–100 万）、合格档（500 万–2000 万）、爆款档（5000 万+，概率约 0.5%），并算出回本所需播放量。",
+"",
+"",
+"一、结论先行：总分/100、评级、选题分与剧本分（分开）、一句话判断（值不值得做）、评估置信度。",
+"二、8 维度评分表：每项得分/满分 + 一句依据（引用剧本具体情节，不要空话）。",
+"三、红线扫描结果：逐项通过/告警/一票否决；剧名有严控词时给一个平实版备选剧名。",
+"四、受众判定：主受众（年龄/性别/城市线）、次受众、与目标平台画像匹配度（高/中/低）及理由。",
+"五、变现路径：最适合的 1–2 条路径（红果 IAA / 付费解锁 / 品牌定制 / 漫剧量产 / 剧本保底分成）及理由。",
+"六、价值估算：三档情景金额区间 + 假设条件 + 成本量级 + 回本播放量；结尾注明「以上为估算区间，实际以平台结算为准」。",
+"七、前三项改进建议：按提分性价比排序，每项写清改哪里、怎么改、预计能提多少分。",
+"",
+"",
+script
+].join("\n");
+}
+
+$("genBtn").addEventListener("click", function(){
+hideMsg(genMsg); hideMsg(copyMsg);
+if (!scriptEl.value.trim()){
+showMsg(genMsg, "剧本框是空的：先上传文件，或粘贴剧本/大纲，再生成指令。");
+scriptEl.focus();
+return;
+}
+outputEl.value = buildPrompt();
+updateCounts();
+$("outputCard").scrollIntoView({ behavior: "smooth", block: "start"});
+});
+
+function fallbackCopy(){
+outputEl.focus(); outputEl.select();
+try { return document.execCommand("copy");} catch(e){ return false;}
+}
+$("copyBtn").addEventListener("click", function(){
+hideMsg(copyMsg);
+if (!outputEl.value.trim()){
+copyMsg.className = "msg err show";
+copyMsg.textContent = "还没有指令：先点「生成评估指令」。";
+return;
+}
+var done = function(ok){
+copyMsg.className = "msg " + (ok? "ok": "err") + " show";
+copyMsg.textContent = ok
+? "已复制。粘贴到任意 AI 对话发送，就能拿到评估报告。"
+: "自动复制失败：请长按/全选指令文本手动复制。";
+};
+if (navigator.clipboard && navigator.clipboard.writeText){
+navigator.clipboard.writeText(outputEl.value).then(function(){ done(true);},
+function(){ done(fallbackCopy());});
+} else {
+done(fallbackCopy());
+}
+});
+$("dlBtn").addEventListener("click", function(){
+if (!outputEl.value.trim()){
+copyMsg.className = "msg err show";
+copyMsg.textContent = "还没有指令：先点「生成评估指令」。";
+return;
+}
+var name = (titleEl.value.trim() || "剧本") + "-评估指令.txt";
+var blob = new Blob([outputEl.value], { type: "text/plain;charset=utf-8"});
+var a = document.createElement("a");
+a.href = URL.createObjectURL(blob);
+a.download = name;
+document.body.appendChild(a); a.click(); a.remove();
+setTimeout(function(){ URL.revokeObjectURL(a.href);}, 2000);
+});
+
+updateCounts();
+})();
+</script>
+</body>
+</html>
